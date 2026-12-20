@@ -65,6 +65,7 @@ import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.compose.resources.stringResource
+import org.meshtastic.core.model.ScreenColors
 import org.meshtastic.core.resources.Res
 import org.meshtastic.core.resources.close
 import org.meshtastic.core.resources.device_model_in_space_hint
@@ -113,6 +114,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
         screenMin: FloatArray?,
         screenMax: FloatArray?,
         screenFrame: DisplayImage?,
+        screenColors: ScreenColors?,
         banana: ByteArray?,
         bananaShown: Boolean,
         onBananaShownChange: (Boolean) -> Unit,
@@ -129,6 +131,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
                 screenMin,
                 screenMax,
                 screenFrame,
+                screenColors,
                 banana,
                 bananaShown,
                 onBananaShownChange,
@@ -144,6 +147,7 @@ private class SpatialOrFallbackViewer(private val fallback: DeviceModelArViewer?
                     notice = notice,
                     screen = if (screenMin != null && screenMax != null) GlbBounds(screenMin, screenMax) else null,
                     screenFrame = screenFrame,
+                    screenColors = screenColors,
                     banana = banana,
                     bananaShown = bananaShown,
                 ),
@@ -187,7 +191,7 @@ private fun DeviceModelInSpace(session: Session, shown: InSpaceModel, actions: I
         LaunchedEffect(device, onStand, zoom) {
             if (onStand) device?.setScale(CinemaModelStandLayout.clampZoom(zoom))
         }
-        DeviceScreenPanel(session, device, shown.screen, shown.screenFrame, actions.onScreenInput)
+        DeviceScreenPanel(session, device, shown.screen, shown.screenFrame, shown.screenColors, actions.onScreenInput)
         DeviceBanana(session, device, glb, shown.banana?.takeIf { shown.bananaShown })
     }
     InSpaceChrome(shown, actions, failed = failed, onStand = onStand)
@@ -200,6 +204,7 @@ private class InSpaceModel(
     val notice: String?,
     val screen: GlbBounds?,
     val screenFrame: DisplayImage?,
+    val screenColors: ScreenColors?,
     val banana: ByteArray?,
     val bananaShown: Boolean,
 )
@@ -222,6 +227,7 @@ private fun DeviceScreenPanel(
     device: GltfModelEntity?,
     glass: GlbBounds?,
     frame: DisplayImage?,
+    colors: ScreenColors?,
     onInput: ((eventCode: Int, touchX: Int, touchY: Int) -> Unit)?,
 ) {
     val context = LocalContext.current
@@ -237,8 +243,10 @@ private fun DeviceScreenPanel(
         }
     // Nearest neighbor keeps the display's pixels square instead of smearing them; decoded once per frame.
     val screen =
-        remember(frame, view) {
-            frame?.toBitmap()?.let { bitmap -> BitmapDrawable(view.resources, bitmap).apply { setFilterBitmap(false) } }
+        remember(frame, colors, view) {
+            frame?.toBitmap(colors)?.let { bitmap ->
+                BitmapDrawable(view.resources, bitmap).apply { setFilterBitmap(false) }
+            }
         }
     SideEffect { screen?.let(view::setImageDrawable) }
     LaunchedEffect(session, device, glass) {
